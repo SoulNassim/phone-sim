@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Sim</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='2' width='18' height='28' rx='5' fill='%23111' stroke='%23fb7185' stroke-width='2'/%3E%3Crect x='12' y='5' width='8' height='2.5' rx='1.25' fill='%23fb7185'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(ellipse at 50% 0%, #1b1b22 0%, #0b0b0e 60%) fixed;
+    color: #e4e4e7;
+    font: 13px/1.4 -apple-system, 'Segoe UI', system-ui, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  /* ── Toolbar ─────────────────────────────────────────────── */
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid #ffffff14; background: #0b0b0ecc;
+    backdrop-filter: blur(12px); position: relative; z-index: 5;
+  }
+  .bar h1 { font-size: 13px; font-weight: 800; letter-spacing: .04em; margin-right: 6px; white-space: nowrap; }
+  .bar h1 b { color: #fb7185; }
+  .group { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: #ffffff0d; border: 1px solid #ffffff12; }
+  .group button, .btn {
+    border: 0; background: transparent; color: #a1a1aa; font: inherit; font-weight: 600;
+    padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  .group button:hover, .btn:hover { color: #fff; }
+  .group button.on { background: #fff; color: #000; }
+  .btn { background: #ffffff0d; border: 1px solid #ffffff12; border-radius: 10px; }
+  select, input {
+    background: #ffffff0d; border: 1px solid #ffffff12; color: #fff; font: inherit;
+    padding: 6px 10px; border-radius: 10px; outline: none;
+  }
+  select option { background: #18181b; }
+  input:focus, select:focus { border-color: #fb718599; }
+  #path { width: 210px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .spacer { flex: 1; }
+  .hint { color: #71717a; font-size: 12px; }
+
+  /* ── Stage ───────────────────────────────────────────────── */
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 18px; overflow: auto; }
+  .slot { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .label { color: #a1a1aa; font-size: 12px; text-align: center; }
+  .label b { color: #fff; font-weight: 700; }
+
+  /* ── The phone ───────────────────────────────────────────── */
+  .device { position: relative; transform-origin: top left; }
+  .shell {
+    position: absolute; inset: 0; border-radius: var(--outer-r);
+    background: linear-gradient(145deg, #4a4a52, #1d1d22 30%, #2c2c33 60%, #121215);
+    box-shadow: 0 40px 90px -20px #000, inset 0 0 0 1.5px #ffffff24, inset 0 0 0 4px #0a0a0c;
+  }
+  .btnside { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #2a2a30, #55555e); }
+  .screen {
+    position: absolute; overflow: hidden; background: #000; isolation: isolate;
+    border-radius: var(--screen-r);
+  }
+  .screen iframe { position: absolute; left: 0; border: 0; background: #000; display: block; }
+
+  .status {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 3; display: flex; align-items: center;
+    color: #fff; font-weight: 600; pointer-events: none; font-size: 16px;
+    font-family: -apple-system, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  }
+  .status .time { position: absolute; text-align: center; letter-spacing: -.01em; }
+  .status .icons { position: absolute; display: flex; align-items: center; gap: 6px; }
+  .status.solid { background: #000; }
+  .island { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); background: #000; border-radius: 20px; pointer-events: none;
+    /* The real island is black on black; a faint rim and lens make it visible here. */
+    box-shadow: 0 0 0 1px #ffffff1f, inset 0 1px 0 #ffffff14; }
+  .island::after { content: ''; position: absolute; right: 22%; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #3b4a6b 0%, #141a28 45%, #05060a 75%); box-shadow: 0 0 0 1.5px #0d0f16; }
+  .island.notch::after { right: 30%; }
+  .home-ind { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: 8px; width: 36%; height: 5px; border-radius: 3px; background: #fff; pointer-events: none; }
+
+  /* Safari bottom bar (dark) */
+  .safari {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; background: #1c1c1e;
+    border-top: .5px solid #ffffff1f; display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  }
+  .safari .url {
+    margin-top: 8px; height: 40px; width: calc(100% - 24px); border-radius: 12px; background: #2c2c2e;
+    display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; font-size: 15px; font-weight: 500;
+  }
+  .safari.compact .url { margin-top: 6px; height: 28px; width: auto; padding: 0 14px; background: transparent; font-size: 13px; color: #d4d4d8; }
+  .safari .tools { display: flex; justify-content: space-around; width: 100%; padding: 10px 18px 0; color: #0a84ff; }
+  .safari.compact .tools { display: none; }
+  /* Android Chrome top bar */
+  .chrome {
+    position: absolute; left: 0; right: 0; z-index: 3; background: #202124; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; pointer-events: none; color: #e8eaed;
+  }
+  .chrome .url { flex: 1; height: 38px; border-radius: 19px; background: #303134; display: flex; align-items: center; padding: 0 14px; font-size: 14px; }
+
+  /* Home button (iPhone SE) */
+  .homebtn { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 50%; border: 2px solid #3a3a40; background: #0d0d10; }
+  .speaker { position: absolute; left: 50%; transform: translateX(-50%); height: 5px; width: 60px; border-radius: 3px; background: #0d0d10; }
+  .punch { position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); width: 12px; height: 12px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px #111; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <h1>PHONE <b>SIM</b></h1>
+    <select id="device" title="Device"></select>
+    <div class="group" id="modes">
+      <button data-mode="app" title="Added to the home screen: full screen, no browser bars">Home screen app</button>
+      <button data-mode="browser" title="In the browser, bars expanded (like right after the page loads)">Browser</button>
+      <button data-mode="scrolled" title="In the browser after scrolling (bars collapsed)">Browser, scrolled</button>
+    </div>
+    <div class="group" id="views">
+      <button data-view="one">One phone</button>
+      <button data-view="all">All phones</button>
+    </div>
+    <form id="go" style="display:flex;gap:6px">
+      <input id="path" spellcheck="false" placeholder="/">
+      <button class="btn" type="submit">Go</button>
+    </form>
+    <button class="btn" id="reload" title="Reload (R)">⟳ Reload</button>
+    <div class="group" id="zooms">
+      <button data-zoom="fit">Fit</button>
+      <button data-zoom="1">100%</button>
+    </div>
+    <span class="spacer"></span>
+    <span class="hint">Live from this server · edits show on reload</span>
+  </div>
+  <div id="stage"></div>
+
+<script>
+// Each phone: CSS size of the screen, the notch/home-bar spacing the real
+// phone reports, and how the browser's own bars eat into the page.
+const DEVICES = {
+  'iphone-16-pro':     { name: 'iPhone 16 Pro',     os: 'ios', w: 402, h: 874, top: 62, bottom: 34, r: 62, island: [126, 37, 11] },
+  'iphone-15':         { name: 'iPhone 15 / 16',    os: 'ios', w: 393, h: 852, top: 59, bottom: 34, r: 55, island: [126, 37, 11] },
+  'iphone-16-pro-max': { name: 'iPhone 16 Pro Max', os: 'ios', w: 440, h: 956, top: 62, bottom: 34, r: 62, island: [126, 37, 11] },
+  'iphone-13-mini':    { name: 'iPhone 13 mini',    os: 'ios', w: 375, h: 812, top: 50, bottom: 34, r: 44, notch: [162, 32] },
+  'iphone-se':         { name: 'iPhone SE',         os: 'ios', w: 375, h: 667, top: 20, bottom: 0,  r: 0,  homeButton: true },
+  'pixel-8':           { name: 'Pixel 8',           os: 'android', w: 412, h: 915, top: 32, bottom: 16, r: 38, punch: true },
+  'galaxy-s24':        { name: 'Galaxy S24',        os: 'android', w: 360, h: 780, top: 28, bottom: 16, r: 34, punch: true },
+};
+
+const $ = (s, el = document) => el.querySelector(s);
+const saved = JSON.parse(localStorage.getItem('phone-sim') || '{}');
+// Anything can also come from the address bar: ?path=/login&device=pixel-8&mode=browser&view=all
+const q = new URLSearchParams(location.search);
+const pick = (k, ok) => (ok(q.get(k)) ? q.get(k) : ok(saved[k]) ? saved[k] : null);
+const state = {
+  device: pick('device', (v) => !!DEVICES[v]) || 'iphone-15',
+  mode: pick('mode', (v) => ['app', 'browser', 'scrolled'].includes(v)) || 'app',
+  view: pick('view', (v) => ['one', 'all'].includes(v)) || 'one',
+  zoom: pick('zoom', (v) => ['fit', '1'].includes(v)) || 'fit',
+  path: q.get('path') || saved.path || '/',
+};
+const save = () => localStorage.setItem('phone-sim', JSON.stringify(state));
+
+/** Where the page sits on the screen, and what spacing it is told about. */
+function layout(d, mode) {
+  if (mode === 'app') {
+    // Full screen; the status bar floats over the page, so the page is told about it.
+    return { top: 0, height: d.h, saTop: d.top, saBottom: d.bottom, statusSolid: false };
+  }
+  if (d.os === 'android') {
+    const bar = mode === 'scrolled' ? 0 : 56;
+    return { top: d.top + bar, height: d.h - d.top - bar - d.bottom, saTop: 0, saBottom: 0, statusSolid: true, chrome: bar, gesture: d.bottom };
+  }
+  // iOS Safari (bottom address bar): status bar above the page, Safari's bar below it.
+  const bottomBar = d.homeButton
+    ? (mode === 'scrolled' ? 30 : 94)
+    : (mode === 'scrolled' ? 30 + d.bottom : 94 + d.bottom);
+  return { top: d.top, height: d.h - d.top - bottomBar, saTop: 0, saBottom: 0, statusSolid: true, safari: bottomBar };
+}
+
+const ICONS = `
+  <svg width="19" height="12" viewBox="0 0 19 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+  <svg width="17" height="12" viewBox="0 0 17 12" fill="#fff"><path d="M8.5 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.2A10.6 10.6 0 0 0 8.5.5 10.6 10.6 0 0 0 1 3.5l1.2 1.2A8.9 8.9 0 0 1 8.5 2.2Zm0 3.4c1.5 0 2.9.6 3.9 1.5l1.2-1.2a7.2 7.2 0 0 0-10.2 0l1.2 1.2c1-.9 2.4-1.5 3.9-1.5Zm0 3.4c.6 0 1.2.2 1.6.6L8.5 11.2 6.9 9.6c.4-.4 1-.6 1.6-.6Z"/></svg>
+  <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="#fff"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" fill="#fff" fill-opacity=".45"/></svg>`;
+
+function timeText() {
+  const t = new Date();
+  return `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+}
+
+// Matches env(safe-area-inset-top), env(safe-area-inset-top, 0px), constant(...) etc.
+const ENV_RE = /(?:env|constant)\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,(?:[^()]|\([^()]*\))*)?\)/g;
+const STYLE_RULE = 1;
+
+/**
+ * A desktop browser always reports 0 for env(safe-area-inset-*), and a page
+ * can't change that. So the simulator rewrites the page's own CSS: every
+ * env(safe-area-inset-*) becomes the pixel value the real phone would report.
+ * It also sets --sa-top/right/bottom/left on <html> for apps that prefer those.
+ */
+function applyToFrame(iframe, l) {
+  let doc;
+  try { doc = iframe.contentDocument; } catch (e) { return; }
+  if (!doc || !doc.documentElement) return; // another origin: see the README
+  const sa = { top: l.saTop, right: 0, bottom: l.saBottom, left: 0 };
+  const sub = (t) => t.replace(ENV_RE, (_, side) => sa[side] + 'px');
+
+  const root = doc.documentElement.style;
+  for (const k in sa) root.setProperty('--sa-' + k, sa[k] + 'px');
+
+  const walk = (list) => {
+    let rules;
+    try { rules = list.cssRules; } catch (e) { return; } // stylesheet from another origin
+    for (let i = 0; i < rules.length; i++) {
+      const rule = rules[i];
+      if (!rule.cssText.includes('safe-area-inset')) continue;
+      if (rule.type === STYLE_RULE) {
+        try { list.deleteRule(i); list.insertRule(sub(rule.cssText), i); } catch (e) { /* leave it */ }
+      } else if (rule.cssRules) {
+        walk(rule); // @media, @supports, @layer, @container ...
+      }
+    }
+  };
+  for (const sheet of doc.styleSheets) walk(sheet);
+  doc.querySelectorAll('[style*="safe-area-inset"]').forEach((el) => el.setAttribute('style', sub(el.getAttribute('style'))));
+
+  if (doc.head && !doc.getElementById('phone-sim-style')) {
+    const st = doc.createElement('style');
+    st.id = 'phone-sim-style';
+    // Phones have no scrollbars, and a round cursor reads like a fingertip.
+    st.textContent = `*{scrollbar-width:none}::-webkit-scrollbar{display:none}
+      html,body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='11' fill='%23ffffff33' stroke='%23ffffffaa' stroke-width='1.5'/%3E%3C/svg%3E") 14 14, auto}`;
+    doc.head.appendChild(st);
+  }
+}
+
+function buildPhone(key) {
+  const d = DEVICES[key];
+  const l = layout(d, state.mode);
+  const bezel = d.homeButton ? 14 : 13;
+  const chin = d.homeButton ? 70 : 0;
+  const W = d.w + bezel * 2, H = d.h + bezel * 2 + chin * 2;
+
+  const slot = document.createElement('div');
+  slot.className = 'slot';
+  const dev = document.createElement('div');
+  dev.className = 'device';
+  dev.style.width = W + 'px'; dev.style.height = H + 'px';
+  dev.style.setProperty('--outer-r', (d.r ? d.r + bezel : 46) + 'px');
+  dev.style.setProperty('--screen-r', d.r + 'px');
+
+  const shell = document.createElement('div'); shell.className = 'shell'; dev.appendChild(shell);
+  // Side buttons
+  [[-3, 0.2, 0.06], [-3, 0.28, 0.1], [-3, 0.4, 0.1], [W - 1, 0.3, 0.14]].forEach(([x, y, h]) => {
+    const b = document.createElement('div'); b.className = 'btnside';
+    b.style.left = x + 'px'; b.style.top = H * y + 'px'; b.style.height = H * h + 'px'; dev.appendChild(b);
+  });
+  if (d.homeButton) {
+    const hb = document.createElement('div'); hb.className = 'homebtn';
+    hb.style.width = hb.style.height = '52px'; hb.style.bottom = (chin - 52) / 2 + bezel / 2 + 'px'; dev.appendChild(hb);
+    const sp = document.createElement('div'); sp.className = 'speaker'; sp.style.top = (chin / 2 + bezel / 2) + 'px'; dev.appendChild(sp);
+  }
+
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+  Object.assign(screen.style, { left: bezel + 'px', top: bezel + chin + 'px', width: d.w + 'px', height: d.h + 'px' });
+
+  const iframe = document.createElement('iframe');
+  iframe.title = d.name;
+  iframe.style.top = l.top + 'px';
+  iframe.style.width = d.w + 'px';
+  iframe.style.height = l.height + 'px';
+  iframe.src = state.path;
+  iframe.addEventListener('load', () => applyToFrame(iframe, l));
+  screen.appendChild(iframe);
+  // Re-apply after client-side navigations, hot reloads and late stylesheets.
+  const keep = setInterval(() => { if (!iframe.isConnected) return clearInterval(keep); applyToFrame(iframe, l); }, 500);
+
+  // Status bar
+  const status = document.createElement('div');
+  status.className = 'status' + (l.statusSolid ? ' solid' : '');
+  status.style.height = d.top + 'px';
+  const notchW = d.island ? d.island[0] : d.notch ? d.notch[0] : 0;
+  const side = (d.w - notchW) / 2;
+  const time = document.createElement('div'); time.className = 'time sim-time'; time.textContent = timeText();
+  const icons = document.createElement('div'); icons.className = 'icons'; icons.innerHTML = ICONS;
+  if (d.os === 'android' || d.homeButton) {
+    time.style.left = '18px'; time.style.width = 'auto'; time.style.fontSize = '14px';
+    icons.style.right = '16px'; icons.style.transform = 'scale(.85)'; icons.style.transformOrigin = 'right center';
+  } else {
+    time.style.left = '0'; time.style.width = side + 'px'; time.style.paddingLeft = '14px';
+    icons.style.left = (d.w - side) + 'px'; icons.style.width = side + 'px'; icons.style.justifyContent = 'center';
+  }
+  const mid = d.top / 2 + (d.island ? 2 : 0);
+  time.style.top = mid - 11 + 'px'; icons.style.top = mid - 7 + 'px';
+  status.append(time, icons);
+  screen.appendChild(status);
+
+  if (d.island) {
+    const isl = document.createElement('div'); isl.className = 'island';
+    Object.assign(isl.style, { width: d.island[0] + 'px', height: d.island[1] + 'px', top: d.island[2] + 'px' });
+    screen.appendChild(isl);
+  }
+  if (d.notch) {
+    const n = document.createElement('div'); n.className = 'island notch';
+    Object.assign(n.style, { width: d.notch[0] + 'px', height: d.notch[1] + 'px', top: '-2px', borderRadius: '0 0 20px 20px' });
+    screen.appendChild(n);
+  }
+  if (d.punch) { const p = document.createElement('div'); p.className = 'punch'; p.style.top = (d.top / 2 - 6) + 'px'; screen.appendChild(p); }
+
+  const host = location.host;
+  if (l.safari) {
+    const s = document.createElement('div');
+    s.className = 'safari' + (state.mode === 'scrolled' ? ' compact' : '');
+    s.style.height = l.safari + 'px';
+    s.innerHTML = `<div class="url">🔒 ${host}</div>
+      <div class="tools">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".35"><path d="M9 5l7 7-7 7"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/></svg>
+      </div>`;
+    screen.appendChild(s);
+  }
+  if (l.chrome) {
+    const c = document.createElement('div'); c.className = 'chrome';
+    c.style.top = d.top + 'px'; c.style.height = l.chrome + 'px';
+    c.innerHTML = `<div class="url">${host}</div><span>⋮</span>`;
+    screen.appendChild(c);
+  }
+  if (l.gesture) {
+    const g = document.createElement('div');
+    Object.assign(g.style, { position: 'absolute', left: 0, right: 0, bottom: 0, height: l.gesture + 'px', background: '#000', zIndex: 3 });
+    screen.appendChild(g);
+  }
+  if (!d.homeButton && d.os === 'ios') {
+    const hi = document.createElement('div'); hi.className = 'home-ind'; screen.appendChild(hi);
+  }
+  if (d.os === 'android') {
+    const hi = document.createElement('div'); hi.className = 'home-ind';
+    Object.assign(hi.style, { width: '28%', height: '4px', bottom: '6px' }); screen.appendChild(hi);
+  }
+
+  dev.appendChild(screen);
+  const wrap = document.createElement('div'); wrap.appendChild(dev);
+  slot.appendChild(wrap);
+  const label = document.createElement('div'); label.className = 'label';
+  const modeName = { app: 'home screen app', browser: d.os === 'ios' ? 'Safari' : 'Chrome', scrolled: (d.os === 'ios' ? 'Safari' : 'Chrome') + ', scrolled' }[state.mode];
+  label.innerHTML = `<b>${d.name}</b> · ${d.w}×${l.height} page · ${modeName}`;
+  slot.appendChild(label);
+  slot._fit = { dev, wrap, W, H };
+  return slot;
+}
+
+function fit() {
+  const stage = $('#stage');
+  const slots = [...stage.children];
+  if (!slots.length) return;
+  const availH = stage.clientHeight - 36 - 34;
+  const gaps = 28 * (slots.length - 1); // gaps between phones don't shrink with the zoom
+  const phonesW = slots.reduce((n, s) => n + s._fit.W, 0);
+  const availW = stage.clientWidth - 36;
+  let k = 1;
+  if (state.zoom === 'fit') {
+    const maxH = Math.max(...slots.map((s) => s._fit.H));
+    k = Math.min(1, availH / maxH, state.view === 'all' ? Math.max(0.35, (availW - gaps) / phonesW) : availW / slots[0]._fit.W);
+  }
+  slots.forEach((slot) => {
+    const f = slot._fit;
+    f.dev.style.transform = `scale(${k})`;
+    f.wrap.style.width = f.W * k + 'px';
+    f.wrap.style.height = f.H * k + 'px';
+    slot.style.width = Math.max(f.W * k, 150) + 'px'; // long labels wrap instead of widening the row
+  });
+  // Centre the row, unless it overflows: then start at the left so nothing is cut off.
+  stage.style.justifyContent = 'center';
+  if (stage.scrollWidth > stage.clientWidth + 1) stage.style.justifyContent = 'flex-start';
+  stage.style.overflowY = state.zoom === 'fit' ? 'hidden' : 'auto';
+}
+
+function render() {
+  const stage = $('#stage');
+  stage.innerHTML = '';
+  const keys = state.view === 'all' ? Object.keys(DEVICES) : [state.device];
+  keys.forEach((k) => stage.appendChild(buildPhone(k)));
+  document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
+  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === state.view));
+  document.querySelectorAll('#zooms button').forEach((b) => b.classList.toggle('on', b.dataset.zoom === state.zoom));
+  $('#device').value = state.device;
+  $('#device').disabled = state.view === 'all';
+  $('#path').value = state.path;
+  save();
+  fit();
+}
+
+// ── Controls ──
+const sel = $('#device');
+Object.entries(DEVICES).forEach(([k, d]) => { const o = document.createElement('option'); o.value = k; o.textContent = `${d.name} (${d.w}×${d.h})`; sel.appendChild(o); });
+sel.onchange = () => { state.device = sel.value; render(); };
+document.querySelectorAll('#modes button').forEach((b) => b.onclick = () => { state.mode = b.dataset.mode; render(); });
+document.querySelectorAll('#views button').forEach((b) => b.onclick = () => { state.view = b.dataset.view; render(); });
+document.querySelectorAll('#zooms button').forEach((b) => b.onclick = () => { state.zoom = b.dataset.zoom; render(); });
+$('#go').onsubmit = (e) => { e.preventDefault(); let p = $('#path').value.trim() || '/'; if (!p.startsWith('/')) p = '/' + p; state.path = p; render(); };
+$('#reload').onclick = () => document.querySelectorAll('#stage iframe').forEach((f) => { try { f.contentWindow.location.reload(); } catch { f.src = f.src; } });
+addEventListener('keydown', (e) => { if (e.key === 'r' && e.target === document.body) $('#reload').click(); });
+addEventListener('resize', fit);
+setInterval(() => document.querySelectorAll('.sim-time').forEach((t) => (t.textContent = timeText())), 10000);
+render();
+</script>
+</body>
+</html>

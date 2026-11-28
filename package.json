@@ -1,0 +1,33 @@
+{
+  "name": "phone-sim",
+  "version": "1.0.0",
+  "description": "See your localhost inside real phone frames, with notch, Dynamic Island, safe areas and browser bars. One HTML file, no dependencies.",
+  "bin": {
+    "phone-sim": "serve.js"
+  },
+  "files": [
+    "serve.js",
+    "sim.html",
+    "example"
+  ],
+  "scripts": {
+    "start": "node serve.js",
+    "demo": "node serve.js --demo"
+  },
+  "keywords": [
+    "mobile",
+    "simulator",
+    "iphone",
+    "android",
+    "safe-area",
+    "notch",
+    "dynamic-island",
+    "pwa",
+    "responsive",
+    "localhost"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=16"
+  }
+}

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover lets the page draw behind the notch; env() then reports the insets. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>phone-sim example</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0b0b0e; color: #f4f4f5; font: 16px/1.45 -apple-system, system-ui, sans-serif; }
+  header {
+    position: sticky; top: 0; z-index: 2;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 18px 12px;
+    background: #0b0b0ecc; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid #ffffff14;
+  }
+  header h1 { font-size: 22px; }
+  header p { color: #a1a1aa; font-size: 13px; }
+  main { padding: 16px 18px calc(env(safe-area-inset-bottom, 0px) + 84px); display: grid; gap: 12px; }
+  .card { border-radius: 18px; padding: 16px; background: linear-gradient(160deg, #1f1f27, #141419); border: 1px solid #ffffff12; }
+  .card b { color: #fb7185; }
+  nav {
+    position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around;
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    background: #0b0b0ee6; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid #ffffff14; font-size: 12px; color: #a1a1aa;
+  }
+  nav span:first-child { color: #fb7185; }
+  code { font-size: 13px; color: #fda4af; }
+  .probe { position: fixed; visibility: hidden; width: 1px; }
+  #probe-top { height: env(safe-area-inset-top, 0px); }
+  #probe-bottom { height: env(safe-area-inset-bottom, 0px); }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Safe areas</h1>
+    <p>top inset: <code id="top">?</code> · bottom inset: <code id="bottom">?</code></p>
+  </header>
+  <main>
+    <div class="card">The header pads itself with <code>env(safe-area-inset-top)</code>, so its title clears the notch or Dynamic Island.</div>
+    <div class="card">The tab bar pads itself with <code>env(safe-area-inset-bottom)</code>, so it clears the home indicator.</div>
+    <div class="card">Switch to <b>Browser</b> mode and both insets become 0, because Safari and Chrome draw their own bars there.</div>
+    <div class="card">Pick <b>All phones</b> to see every frame at once.</div>
+    <div class="card">Scroll down: content slides under the frosted header.</div>
+    <div class="card">Card 6</div><div class="card">Card 7</div><div class="card">Card 8</div>
+  </main>
+  <nav><span>● Home</span><span>Search</span><span>Library</span><span>Profile</span></nav>
+  <div class="probe" id="probe-top"></div><div class="probe" id="probe-bottom"></div>
+<script>
+  // Shows what the CSS actually received.
+  const px = (id) => document.getElementById(id).getBoundingClientRect().height + 'px';
+  setInterval(() => {
+    document.getElementById('top').textContent = px('probe-top');
+    document.getElementById('bottom').textContent = px('probe-bottom');
+  }, 300);
+</script>
+</body>
+</html>
